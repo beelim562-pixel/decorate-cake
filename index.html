@@ -92,7 +92,7 @@
       pointer-events: none;
       user-select: none;
     }
-    #sauce {
+    #sauceBake, #sauce {
       position: absolute;
       inset: 0;
       width: 100%;
@@ -172,6 +172,7 @@
       </div>
       <div class="stage" id="stage">
         <img id="cake" src="img/cake.png" alt="cake">
+        <canvas id="sauceBake"></canvas>
         <canvas id="sauce"></canvas>
         <img id="bottle" alt="">
       </div>
@@ -208,70 +209,97 @@
 
     const stage = document.getElementById("stage");
     const sauce = document.getElementById("sauce");
+    const sauceBake = document.getElementById("sauceBake");
     const bottle = document.getElementById("bottle");
     const ctx = sauce.getContext("2d");
+    const bake = sauceBake.getContext("2d");
     let z = 2;
     let sauceId = null;
     let drawing = false;
-    let lastP = null;
+    let pts = [];
+    let dpr = 1;
 
     function sizeSauce() {
       const r = stage.getBoundingClientRect();
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      sauce.width = Math.max(1, Math.round(r.width * dpr));
-      sauce.height = Math.max(1, Math.round(r.height * dpr));
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      [sauce, sauceBake].forEach((c) => {
+        c.width = Math.max(1, Math.round(r.width * dpr));
+        c.height = Math.max(1, Math.round(r.height * dpr));
+      });
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bake.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     sizeSauce();
     window.addEventListener("resize", sizeSauce);
 
-    function strokeSeg(x0, y0, x1, y1) {
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x1, y1);
-      ctx.stroke();
-    }
-
-    function pipeCap(x, y, s) {
-      strokeSeg(x, y, x, y);
-    }
-
-    function pipeTo(x, y) {
-      const s = SAUCES[sauceId];
-      if (!s) return;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      if (!lastP) {
-        lastP = { x, y };
-        ctx.strokeStyle = s.sh;
-        ctx.lineWidth = s.w + 3;
-        pipeCap(x + 0.8, y + 1.4, s);
-        ctx.strokeStyle = s.mid;
-        ctx.lineWidth = s.w;
-        pipeCap(x, y, s);
-        ctx.strokeStyle = s.hi;
-        ctx.globalAlpha = 0.75;
-        ctx.lineWidth = s.w * 0.32;
-        pipeCap(x - s.w * 0.18, y - s.w * 0.22, s);
-        ctx.globalAlpha = 1;
+    function trace(c, points) {
+      c.beginPath();
+      c.moveTo(points[0].x, points[0].y);
+      if (points.length === 1) {
+        c.lineTo(points[0].x, points[0].y);
         return;
       }
-      const x0 = lastP.x, y0 = lastP.y;
-      ctx.strokeStyle = "rgba(30,12,8,0.22)";
-      ctx.lineWidth = s.w + 2;
-      strokeSeg(x0 + 1.2, y0 + 2, x + 1.2, y + 2);
-      ctx.strokeStyle = s.sh;
-      ctx.lineWidth = s.w + 2.5;
-      strokeSeg(x0, y0, x, y);
-      ctx.strokeStyle = s.mid;
-      ctx.lineWidth = s.w;
-      strokeSeg(x0, y0, x, y);
-      ctx.strokeStyle = s.hi;
-      ctx.globalAlpha = 0.78;
-      ctx.lineWidth = Math.max(2.2, s.w * 0.3);
-      strokeSeg(x0 - s.w * 0.18, y0 - s.w * 0.22, x - s.w * 0.18, y - s.w * 0.22);
-      ctx.globalAlpha = 1;
-      lastP = { x, y };
+      for (let i = 1; i < points.length - 1; i++) {
+        const midX = (points[i].x + points[i + 1].x) / 2;
+        const midY = (points[i].y + points[i + 1].y) / 2;
+        c.quadraticCurveTo(points[i].x, points[i].y, midX, midY);
+      }
+      const last = points[points.length - 1];
+      c.lineTo(last.x, last.y);
+    }
+
+    function drawTube(c, points, s) {
+      if (!points.length) return;
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      c.save();
+      c.translate(1.4, 2.2);
+      c.strokeStyle = "rgba(25,10,6,0.2)";
+      c.lineWidth = s.w + 1;
+      trace(c, points);
+      c.stroke();
+      c.restore();
+      c.strokeStyle = s.sh;
+      c.lineWidth = s.w + 2.2;
+      trace(c, points);
+      c.stroke();
+      c.strokeStyle = s.mid;
+      c.lineWidth = s.w;
+      trace(c, points);
+      c.stroke();
+      c.strokeStyle = s.hi;
+      c.globalAlpha = 0.65;
+      c.lineWidth = Math.max(2, s.w * 0.26);
+      const ox = -s.w * 0.16, oy = -s.w * 0.2;
+      c.beginPath();
+      c.moveTo(points[0].x + ox, points[0].y + oy);
+      if (points.length === 1) {
+        c.lineTo(points[0].x + ox, points[0].y + oy);
+      } else {
+        for (let i = 1; i < points.length - 1; i++) {
+          const midX = (points[i].x + points[i + 1].x) / 2 + ox;
+          const midY = (points[i].y + points[i + 1].y) / 2 + oy;
+          c.quadraticCurveTo(points[i].x + ox, points[i].y + oy, midX, midY);
+        }
+        const last = points[points.length - 1];
+        c.lineTo(last.x + ox, last.y + oy);
+      }
+      c.stroke();
+      c.globalAlpha = 1;
+    }
+
+    function redrawLive() {
+      const r = stage.getBoundingClientRect();
+      ctx.clearRect(0, 0, r.width, r.height);
+      if (!sauceId || !pts.length) return;
+      drawTube(ctx, pts, SAUCES[sauceId]);
+    }
+
+    function commitStroke() {
+      if (pts.length && sauceId) drawTube(bake, pts, SAUCES[sauceId]);
+      pts = [];
+      const r = stage.getBoundingClientRect();
+      ctx.clearRect(0, 0, r.width, r.height);
     }
 
     function pos(e) {
@@ -355,9 +383,9 @@
     sauce.addEventListener("pointerdown", (e) => {
       if (!sauceId) return;
       drawing = true;
-      lastP = null;
+      pts = [{ ...pos(e) }];
+      redrawLive();
       const p = pos(e);
-      pipeTo(p.x, p.y);
       moveBottle(p.x, p.y);
       e.preventDefault();
     });
@@ -366,14 +394,22 @@
       const p = pos(e);
       moveBottle(p.x, p.y);
       if (!drawing) return;
-      pipeTo(p.x, p.y);
+      const last = pts[pts.length - 1];
+      if (!last || Math.hypot(p.x - last.x, p.y - last.y) > 1.6) pts.push(p);
+      redrawLive();
       e.preventDefault();
     });
-    window.addEventListener("pointerup", () => { drawing = false; lastP = null; });
+    window.addEventListener("pointerup", () => {
+      if (drawing) commitStroke();
+      drawing = false;
+    });
 
     document.getElementById("clear").onclick = () => {
       stage.querySelectorAll(".piece").forEach((n) => n.remove());
-      ctx.clearRect(0, 0, sauce.width, sauce.height);
+      const r = stage.getBoundingClientRect();
+      ctx.clearRect(0, 0, r.width, r.height);
+      bake.clearRect(0, 0, r.width, r.height);
+      pts = [];
       setSauce(null);
     };
 
@@ -391,6 +427,7 @@
       const sr = stage.getBoundingClientRect();
       const cr = cake.getBoundingClientRect();
       o.drawImage(cake, cr.left - sr.left, cr.top - sr.top, cr.width, cr.height);
+      o.drawImage(sauceBake, 0, 0, w, h);
       o.drawImage(sauce, 0, 0, w, h);
       stage.querySelectorAll(".piece").forEach((p) => {
         const r = p.getBoundingClientRect();
