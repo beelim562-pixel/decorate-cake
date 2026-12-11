@@ -201,9 +201,9 @@
       mint: { src: "img/mint.png", w: 64 }
     };
     const SAUCES = {
-      cream: { src: "img/bottle-cream.png", color: "#fff6e8" },
-      chocolate: { src: "img/bottle-chocolate.png", color: "#5a2a16" },
-      strawberry: { src: "img/bottle-strawberry.png", color: "#d33a3a" }
+      cream: { src: "img/bottle-cream.png", mid: "#fff8ee", hi: "#ffffff", sh: "#c4ad90", r: 10 },
+      chocolate: { src: "img/bottle-chocolate.png", mid: "#6b3418", hi: "#d4a06a", sh: "#241008", r: 10 },
+      strawberry: { src: "img/bottle-strawberry.png", mid: "#e23b3b", hi: "#ff9a88", sh: "#7a1414", r: 10 }
     };
 
     const stage = document.getElementById("stage");
@@ -213,6 +213,7 @@
     let z = 2;
     let sauceId = null;
     let drawing = false;
+    let lastP = null;
 
     function sizeSauce() {
       const r = stage.getBoundingClientRect();
@@ -220,12 +221,48 @@
       sauce.width = Math.max(1, Math.round(r.width * dpr));
       sauce.height = Math.max(1, Math.round(r.height * dpr));
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.lineWidth = 14;
     }
     sizeSauce();
     window.addEventListener("resize", sizeSauce);
+
+    function pipeDot(x, y, s) {
+      ctx.save();
+      ctx.fillStyle = "rgba(40,20,10,0.22)";
+      ctx.beginPath();
+      ctx.ellipse(x + 1.6, y + 2.4, s.r * 1.02, s.r * 0.72, 0, 0, Math.PI * 2);
+      ctx.fill();
+      const g = ctx.createRadialGradient(
+        x - s.r * 0.38, y - s.r * 0.42, s.r * 0.05,
+        x, y + s.r * 0.12, s.r
+      );
+      g.addColorStop(0, s.hi);
+      g.addColorStop(0.28, s.mid);
+      g.addColorStop(0.72, s.mid);
+      g.addColorStop(1, s.sh);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(x, y, s.r, s.r * 0.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function pipeTo(x, y) {
+      const s = SAUCES[sauceId];
+      if (!s) return;
+      if (!lastP) {
+        pipeDot(x, y, s);
+        lastP = { x, y };
+        return;
+      }
+      const dx = x - lastP.x, dy = y - lastP.y;
+      const dist = Math.hypot(dx, dy);
+      const step = s.r * 0.4;
+      const n = Math.max(1, Math.ceil(dist / step));
+      for (let i = 1; i <= n; i++) {
+        pipeDot(lastP.x + dx * i / n, lastP.y + dy * i / n, s);
+      }
+      lastP = { x, y };
+    }
 
     function pos(e) {
       const r = stage.getBoundingClientRect();
@@ -308,10 +345,9 @@
     sauce.addEventListener("pointerdown", (e) => {
       if (!sauceId) return;
       drawing = true;
+      lastP = null;
       const p = pos(e);
-      ctx.strokeStyle = SAUCES[sauceId].color;
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
+      pipeTo(p.x, p.y);
       moveBottle(p.x, p.y);
       e.preventDefault();
     });
@@ -320,14 +356,10 @@
       const p = pos(e);
       moveBottle(p.x, p.y);
       if (!drawing) return;
-      ctx.strokeStyle = SAUCES[sauceId].color;
-      ctx.lineTo(p.x, p.y);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y);
+      pipeTo(p.x, p.y);
       e.preventDefault();
     });
-    window.addEventListener("pointerup", () => { drawing = false; });
+    window.addEventListener("pointerup", () => { drawing = false; lastP = null; });
 
     document.getElementById("clear").onclick = () => {
       stage.querySelectorAll(".piece").forEach((n) => n.remove());
