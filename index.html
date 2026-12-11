@@ -12,24 +12,35 @@
       --ink: #2a1c16;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    html, body { height: 100%; margin: 0; }
+    html, body {
+      height: 100%;
+      height: 100svh;
+      margin: 0;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
+      position: fixed;
+      inset: 0;
+      width: 100%;
+    }
     body {
       font-family: ui-sans-serif, system-ui, "PingFang HK", "Noto Sans TC", sans-serif;
       background: var(--bg);
       color: #f4e6d4;
-      overflow: hidden;
     }
     .wrap {
       display: grid;
       grid-template-columns: 200px 1fr;
       grid-template-rows: 1fr auto;
       height: 100%;
+      height: 100svh;
     }
     aside {
       grid-row: 1 / span 2;
       background: var(--panel);
       padding: 12px;
       overflow: auto;
+      touch-action: pan-y;
     }
     h1 { font-size: 18px; margin: 0 0 6px; }
     h2 { font-size: 13px; margin: 10px 0 8px; color: #e8d5c4; font-weight: 700; }
@@ -82,6 +93,7 @@
       background: #6e4a3a;
       overflow: hidden;
       touch-action: none;
+      overscroll-behavior: none;
     }
     #cake {
       position: absolute;
@@ -202,9 +214,9 @@
       mint: { src: "img/mint.png", w: 64 }
     };
     const SAUCES = {
-      cream: { src: "img/bottle-cream.png", mid: "#f4ebe0", hi: "#ffffff", sh: "#a07d5c", w: 6 },
-      chocolate: { src: "img/bottle-chocolate.png", mid: "#6e3216", hi: "#d9a56c", sh: "#2a1208", w: 6 },
-      strawberry: { src: "img/bottle-strawberry.png", mid: "#c2181e", hi: "#ffb2a4", sh: "#6b0d10", w: 6 }
+      cream: { src: "img/bottle-cream.png", mid: "#f3e9dc", hi: "#ffffff", sh: "#8d6a4c", w: 6.2 },
+      chocolate: { src: "img/bottle-chocolate.png", mid: "#6e3216", hi: "#efc48a", sh: "#2a1208", w: 6.2 },
+      strawberry: { src: "img/bottle-strawberry.png", mid: "#c2181e", hi: "#ffc3b6", sh: "#6b0d10", w: 6.2 }
     };
 
     const stage = document.getElementById("stage");
@@ -219,8 +231,12 @@
     let pts = [];
     let dpr = 1;
 
+    let layoutW = 0;
+
     function sizeSauce() {
       const r = stage.getBoundingClientRect();
+      if (layoutW && Math.abs(r.width - layoutW) < 16) return;
+      layoutW = r.width;
       dpr = Math.min(2, window.devicePixelRatio || 1);
       [sauce, sauceBake].forEach((c) => {
         c.width = Math.max(1, Math.round(r.width * dpr));
@@ -232,42 +248,65 @@
     sizeSauce();
     window.addEventListener("resize", sizeSauce);
 
-    function trace(c, points) {
-      c.beginPath();
-      c.moveTo(points[0].x, points[0].y);
-      if (points.length === 1) {
-        c.lineTo(points[0].x, points[0].y);
-        return;
-      }
-      for (let i = 1; i < points.length - 1; i++) {
-        const midX = (points[i].x + points[i + 1].x) / 2;
-        const midY = (points[i].y + points[i + 1].y) / 2;
-        c.quadraticCurveTo(points[i].x, points[i].y, midX, midY);
-      }
-      const last = points[points.length - 1];
-      c.lineTo(last.x, last.y);
-    }
-
     function drawTube(c, points, s) {
       if (!points.length) return;
+      const half = s.w / 2;
       c.lineCap = "round";
       c.lineJoin = "round";
+      if (points.length === 1) {
+        const p = points[0];
+        const g = c.createRadialGradient(p.x - half * 0.35, p.y - half * 0.45, half * 0.08, p.x, p.y, half);
+        g.addColorStop(0, s.hi);
+        g.addColorStop(0.4, s.mid);
+        g.addColorStop(1, s.sh);
+        c.fillStyle = g;
+        c.beginPath();
+        c.arc(p.x, p.y, half, 0, Math.PI * 2);
+        c.fill();
+        return;
+      }
+      const ns = [];
+      for (let i = 0; i < points.length; i++) {
+        const a = points[Math.max(0, i - 1)];
+        const b = points[Math.min(points.length - 1, i + 1)];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        const len = Math.hypot(dx, dy) || 1;
+        ns.push({ x: -dy / len, y: dx / len });
+      }
+      c.beginPath();
+      c.moveTo(points[0].x + ns[0].x * half, points[0].y + ns[0].y * half);
+      for (let i = 1; i < points.length; i++) {
+        c.lineTo(points[i].x + ns[i].x * half, points[i].y + ns[i].y * half);
+      }
+      for (let i = points.length - 1; i >= 0; i--) {
+        c.lineTo(points[i].x - ns[i].x * half, points[i].y - ns[i].y * half);
+      }
+      c.closePath();
+      c.fillStyle = s.mid;
+      c.fill();
       c.strokeStyle = s.sh;
-      c.lineWidth = s.w + 1.15;
-      trace(c, points);
+      c.lineWidth = 1.05;
       c.stroke();
-      c.strokeStyle = s.mid;
-      c.lineWidth = s.w;
-      trace(c, points);
-      c.stroke();
-      c.save();
-      c.translate(-0.8, -1);
+      c.fillStyle = s.mid;
+      c.beginPath();
+      c.arc(points[0].x, points[0].y, half, 0, Math.PI * 2);
+      c.arc(points[points.length - 1].x, points[points.length - 1].y, half, 0, Math.PI * 2);
+      c.fill();
+      const lx = -0.48, ly = -0.82;
+      c.beginPath();
+      for (let i = 0; i < points.length; i++) {
+        const nx = ns[i].x, ny = ns[i].y;
+        const side = nx * lx + ny * ly >= 0 ? 1 : -1;
+        const hx = points[i].x + nx * side * half * 0.42;
+        const hy = points[i].y + ny * side * half * 0.42;
+        if (i === 0) c.moveTo(hx, hy);
+        else c.lineTo(hx, hy);
+      }
       c.strokeStyle = s.hi;
-      c.globalAlpha = 0.5;
-      c.lineWidth = 1.5;
-      trace(c, points);
+      c.globalAlpha = 0.78;
+      c.lineWidth = 1.35;
       c.stroke();
-      c.restore();
+      c.globalAlpha = 1;
     }
 
     function redrawLive() {
@@ -365,6 +404,7 @@
     sauce.addEventListener("pointerdown", (e) => {
       if (!sauceId) return;
       drawing = true;
+      try { sauce.setPointerCapture(e.pointerId); } catch (err) {}
       pts = [{ ...pos(e) }];
       redrawLive();
       const p = pos(e);
@@ -385,6 +425,12 @@
       if (drawing) commitStroke();
       drawing = false;
     });
+    window.addEventListener("touchmove", (e) => {
+      if (drawing || (sauceId && e.target && e.target.closest && e.target.closest("#stage"))) {
+        e.preventDefault();
+      }
+    }, { passive: false });
+    window.addEventListener("gesturestart", (e) => e.preventDefault());
 
     document.getElementById("clear").onclick = () => {
       stage.querySelectorAll(".piece").forEach((n) => n.remove());
