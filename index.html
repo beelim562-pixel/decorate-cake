@@ -106,7 +106,7 @@
       pointer-events: none;
       user-select: none;
     }
-    #sauceBake, #sauce, #sprinkles {
+    #sauceBake, #sauce {
       position: absolute;
       inset: 0;
       width: 100%;
@@ -114,11 +114,20 @@
       pointer-events: none;
     }
     #sauce.draw { pointer-events: auto; }
+    #sprinkles {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 36;
+    }
     .piece {
       position: absolute;
       cursor: grab;
       user-select: none;
       touch-action: none;
+      z-index: 12;
     }
     .piece:active { cursor: grabbing; }
     .piece.picked { outline: 3px solid #f0c36a; outline-offset: 2px; }
@@ -507,7 +516,7 @@
       img.style.width = spec.w + "px";
       img.style.left = (clientX - rect.left - spec.w / 2) + "px";
       img.style.top = (clientY - rect.top - spec.w / 2) + "px";
-      img.style.zIndex = String(++z);
+      img.style.zIndex = "12";
       stage.appendChild(img);
       makeDrag(img);
     }
@@ -519,7 +528,7 @@
         dragging = true;
         document.querySelectorAll(".piece").forEach((p) => p.classList.remove("picked"));
         el.classList.add("picked");
-        el.style.zIndex = String(++z);
+        el.style.zIndex = "15";
         const r = el.getBoundingClientRect();
         ox = e.clientX - r.left;
         oy = e.clientY - r.top;
@@ -629,11 +638,11 @@
       o.drawImage(cake, cr.left - sr.left, cr.top - sr.top, cr.width, cr.height);
       o.drawImage(sauceBake, 0, 0, w, h);
       o.drawImage(sauce, 0, 0, w, h);
-      o.drawImage(sprinkles, 0, 0, w, h);
       stage.querySelectorAll(".piece").forEach((p) => {
         const r = p.getBoundingClientRect();
         o.drawImage(p, r.left - sr.left, r.top - sr.top, r.width, r.height);
       });
+      o.drawImage(sprinkles, 0, 0, w, h);
       const name = (document.getElementById("byname").value || "").trim() || "____";
       o.font = "700 18px ui-sans-serif, system-ui, sans-serif";
       o.fillStyle = "#f4e6d4";
