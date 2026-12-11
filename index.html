@@ -120,6 +120,22 @@
       touch-action: none;
     }
     .piece:active { cursor: grabbing; }
+    .piece.picked { outline: 3px solid #f0c36a; outline-offset: 2px; }
+    #bin {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      z-index: 40;
+      width: 64px;
+      height: 64px;
+      border: 0;
+      border-radius: 16px;
+      background: #1e1410;
+      color: #f4e6d4;
+      font-size: 28px;
+      cursor: pointer;
+    }
+    #bin.hot { background: #8b2a22; }
     #bottle {
       position: absolute;
       width: 72px;
@@ -195,6 +211,7 @@
         <canvas id="sauceBake"></canvas>
         <canvas id="sauce"></canvas>
         <img id="bottle" alt="">
+        <button id="bin" type="button" title="Trash">🗑</button>
       </div>
     </div>
     <div class="tray" id="tray">
@@ -385,6 +402,8 @@
       el.addEventListener("pointerdown", (e) => {
         if (sauceId) return;
         dragging = true;
+        document.querySelectorAll(".piece").forEach((p) => p.classList.remove("picked"));
+        el.classList.add("picked");
         el.style.zIndex = String(++z);
         const r = el.getBoundingClientRect();
         ox = e.clientX - r.left;
@@ -397,9 +416,26 @@
         const sr = stage.getBoundingClientRect();
         el.style.left = (e.clientX - sr.left - ox) + "px";
         el.style.top = (e.clientY - sr.top - oy) + "px";
+        const br = bin.getBoundingClientRect();
+        const hit = e.clientX >= br.left && e.clientX <= br.right && e.clientY >= br.top && e.clientY <= br.bottom;
+        bin.classList.toggle("hot", hit);
       });
-      window.addEventListener("pointerup", () => { dragging = false; });
+      window.addEventListener("pointerup", (e) => {
+        if (!dragging) return;
+        dragging = false;
+        const br = bin.getBoundingClientRect();
+        const hit = e.clientX >= br.left && e.clientX <= br.right && e.clientY >= br.top && e.clientY <= br.bottom;
+        bin.classList.remove("hot");
+        if (hit) el.remove();
+      });
     }
+
+    const bin = document.getElementById("bin");
+    bin.onclick = (e) => {
+      e.stopPropagation();
+      const picked = stage.querySelector(".piece.picked");
+      if (picked) picked.remove();
+    };
 
     document.querySelectorAll(".item").forEach((btn) => {
       btn.addEventListener("click", () => {
