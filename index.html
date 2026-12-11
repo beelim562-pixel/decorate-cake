@@ -88,6 +88,7 @@
     #clear { background: transparent; color: #f4e6d4; border: 1px solid #c9b09c; }
     #save { background: #c45c4a; color: #fff; }
     #wa { background: #25D366; color: #fff; }
+    #nameBtn { background: #4a6fa5; color: #fff; }
     .stage {
       flex: 1;
       position: relative;
@@ -136,6 +137,29 @@
       cursor: pointer;
     }
     #bin.hot { background: #8b2a22; }
+    #byline {
+      position: absolute;
+      right: 82px;
+      bottom: 18px;
+      z-index: 41;
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      color: #f4e6d4;
+      font-weight: 800;
+      font-size: 16px;
+      text-shadow: 0 1px 4px rgba(0,0,0,.7);
+    }
+    #byname {
+      width: 8em;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-weight: 800;
+      border-bottom: 1px dashed rgba(244,230,212,.8);
+      outline: none;
+    }
     #bottle {
       position: absolute;
       width: 72px;
@@ -208,6 +232,7 @@
         <button id="clear" type="button">Clear</button>
         <button id="save" type="button">Save photo</button>
         <button id="wa" type="button">WhatsApp</button>
+        <button id="nameBtn" type="button">Name</button>
       </div>
       <div class="stage" id="stage">
         <img id="cake" src="img/cake.png" alt="cake">
@@ -215,6 +240,7 @@
         <canvas id="sauce"></canvas>
         <img id="bottle" alt="">
         <button id="bin" type="button" title="Trash">🗑</button>
+        <label id="byline">by: <input id="byname" maxlength="24" placeholder="____" autocomplete="off"></label>
       </div>
     </div>
     <div class="tray" id="tray">
@@ -499,6 +525,8 @@
     function snapshot() {
       if (drawing) commitStroke();
       bottle.style.display = "none";
+      const byline = document.getElementById("byline");
+      byline.style.visibility = "hidden";
       const cake = document.getElementById("cake");
       const w = stage.clientWidth;
       const h = stage.clientHeight;
@@ -518,9 +546,25 @@
         const r = p.getBoundingClientRect();
         o.drawImage(p, r.left - sr.left, r.top - sr.top, r.width, r.height);
       });
+      const name = (document.getElementById("byname").value || "").trim() || "____";
+      o.font = "700 18px ui-sans-serif, system-ui, sans-serif";
+      o.fillStyle = "#f4e6d4";
+      o.textAlign = "right";
+      o.textBaseline = "bottom";
+      o.shadowColor = "rgba(0,0,0,0.7)";
+      o.shadowBlur = 4;
+      o.fillText("by: " + name, w - 16, h - 14);
+      o.shadowBlur = 0;
+      byline.style.visibility = "visible";
       if (sauceId) bottle.style.display = "block";
       return canvas;
     }
+
+    document.getElementById("nameBtn").onclick = () => {
+      const inp = document.getElementById("byname");
+      inp.focus();
+      inp.select();
+    };
 
     document.getElementById("save").onclick = () => {
       const a = document.createElement("a");
