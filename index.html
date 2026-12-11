@@ -201,9 +201,9 @@
       mint: { src: "img/mint.png", w: 64 }
     };
     const SAUCES = {
-      cream: { src: "img/bottle-cream.png", mid: "#fff8ee", hi: "#ffffff", sh: "#c4ad90", r: 10 },
-      chocolate: { src: "img/bottle-chocolate.png", mid: "#6b3418", hi: "#d4a06a", sh: "#241008", r: 10 },
-      strawberry: { src: "img/bottle-strawberry.png", mid: "#e23b3b", hi: "#ff9a88", sh: "#7a1414", r: 10 }
+      cream: { src: "img/bottle-cream.png", mid: "#f6eee3", hi: "#ffffff", sh: "#8f7358", w: 11 },
+      chocolate: { src: "img/bottle-chocolate.png", mid: "#6a3014", hi: "#e2b07a", sh: "#1a0b05", w: 11 },
+      strawberry: { src: "img/bottle-strawberry.png", mid: "#c41c22", hi: "#ff9d8f", sh: "#5a0c0e", w: 11 }
     };
 
     const stage = document.getElementById("stage");
@@ -225,42 +225,52 @@
     sizeSauce();
     window.addEventListener("resize", sizeSauce);
 
-    function pipeDot(x, y, s) {
-      ctx.save();
-      ctx.fillStyle = "rgba(40,20,10,0.22)";
+    function strokeSeg(x0, y0, x1, y1) {
       ctx.beginPath();
-      ctx.ellipse(x + 1.6, y + 2.4, s.r * 1.02, s.r * 0.72, 0, 0, Math.PI * 2);
-      ctx.fill();
-      const g = ctx.createRadialGradient(
-        x - s.r * 0.38, y - s.r * 0.42, s.r * 0.05,
-        x, y + s.r * 0.12, s.r
-      );
-      g.addColorStop(0, s.hi);
-      g.addColorStop(0.28, s.mid);
-      g.addColorStop(0.72, s.mid);
-      g.addColorStop(1, s.sh);
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(x, y, s.r, s.r * 0.9, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+    }
+
+    function pipeCap(x, y, s) {
+      strokeSeg(x, y, x, y);
     }
 
     function pipeTo(x, y) {
       const s = SAUCES[sauceId];
       if (!s) return;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
       if (!lastP) {
-        pipeDot(x, y, s);
         lastP = { x, y };
+        ctx.strokeStyle = s.sh;
+        ctx.lineWidth = s.w + 3;
+        pipeCap(x + 0.8, y + 1.4, s);
+        ctx.strokeStyle = s.mid;
+        ctx.lineWidth = s.w;
+        pipeCap(x, y, s);
+        ctx.strokeStyle = s.hi;
+        ctx.globalAlpha = 0.75;
+        ctx.lineWidth = s.w * 0.32;
+        pipeCap(x - s.w * 0.18, y - s.w * 0.22, s);
+        ctx.globalAlpha = 1;
         return;
       }
-      const dx = x - lastP.x, dy = y - lastP.y;
-      const dist = Math.hypot(dx, dy);
-      const step = s.r * 0.4;
-      const n = Math.max(1, Math.ceil(dist / step));
-      for (let i = 1; i <= n; i++) {
-        pipeDot(lastP.x + dx * i / n, lastP.y + dy * i / n, s);
-      }
+      const x0 = lastP.x, y0 = lastP.y;
+      ctx.strokeStyle = "rgba(30,12,8,0.22)";
+      ctx.lineWidth = s.w + 2;
+      strokeSeg(x0 + 1.2, y0 + 2, x + 1.2, y + 2);
+      ctx.strokeStyle = s.sh;
+      ctx.lineWidth = s.w + 2.5;
+      strokeSeg(x0, y0, x, y);
+      ctx.strokeStyle = s.mid;
+      ctx.lineWidth = s.w;
+      strokeSeg(x0, y0, x, y);
+      ctx.strokeStyle = s.hi;
+      ctx.globalAlpha = 0.78;
+      ctx.lineWidth = Math.max(2.2, s.w * 0.3);
+      strokeSeg(x0 - s.w * 0.18, y0 - s.w * 0.22, x - s.w * 0.18, y - s.w * 0.22);
+      ctx.globalAlpha = 1;
       lastP = { x, y };
     }
 
