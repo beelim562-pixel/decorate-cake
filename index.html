@@ -524,33 +524,33 @@
 
     document.getElementById("save").onclick = () => {
       const a = document.createElement("a");
-      a.href = snapshot().toDataURL("image/png");
-      a.download = "decorate-cake.png";
+      a.href = snapshot().toDataURL("image/jpeg", 0.9);
+      a.download = "decorate-cake.jpg";
       a.click();
     };
 
     document.getElementById("wa").onclick = async () => {
       const canvas = snapshot();
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
       if (!blob) return;
-      const file = new File([blob], "decorate-cake.png", { type: "image/png" });
-      const payload = { files: [file], title: "Decorate a Cake", text: "My cake" };
+      const file = new File([blob], "decorate-cake.jpg", { type: "image/jpeg" });
       try {
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
-          await navigator.share(payload);
+          await navigator.share({ files: [file] });
           return;
         }
         if (navigator.share) {
-          await navigator.share({ title: "Decorate a Cake", text: "My cake" });
+          await navigator.share({ files: [file] });
+          return;
         }
       } catch (err) {
         if (err && err.name === "AbortError") return;
       }
       const a = document.createElement("a");
-      a.href = canvas.toDataURL("image/png");
-      a.download = "decorate-cake.png";
+      a.href = canvas.toDataURL("image/jpeg", 0.9);
+      a.download = "decorate-cake.jpg";
       a.click();
-      window.open("https://wa.me/?text=" + encodeURIComponent("My cake"), "_blank");
+      window.open("https://wa.me/", "_blank");
     };
   </script>
 </body>
