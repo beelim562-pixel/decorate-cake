@@ -106,7 +106,7 @@
       pointer-events: none;
       user-select: none;
     }
-    #sauceBake, #sauce {
+    #sauceBake, #sauce, #sprinkles {
       position: absolute;
       inset: 0;
       width: 100%;
@@ -226,6 +226,7 @@
       <button class="item" data-id="chocolate-shard"><img src="img/chocolate-shard.png" alt="">Chocolate</button>
       <button class="item" data-id="chocolate-ball"><img src="img/chocolate-ball.png" alt="">Choco ball</button>
       <button class="item" data-id="cream-dollop"><img src="img/cream-dollop.png" alt="">Cream 忌廉</button>
+      <button class="item" type="button" id="sprinkleBtn">Sprinkles 彩針</button>
     </aside>
     <div class="stage-wrap">
       <div class="tools">
@@ -238,6 +239,7 @@
         <img id="cake" src="img/cake.png" alt="cake">
         <canvas id="sauceBake"></canvas>
         <canvas id="sauce"></canvas>
+        <canvas id="sprinkles"></canvas>
         <img id="bottle" alt="">
         <button id="bin" type="button" title="Trash">🗑</button>
         <label id="byline">by: <input id="byname" maxlength="24" placeholder="____" autocomplete="off"></label>
@@ -255,6 +257,7 @@
       </button>
     </div>
   </div>
+  <script src="vendor/matter.min.js"></script>
   <script>
     const ITEMS = {
       strawberry: { src: "img/strawberry.png", w: 72 },
@@ -287,6 +290,8 @@
     const bottle = document.getElementById("bottle");
     const ctx = sauce.getContext("2d");
     const bake = sauceBake.getContext("2d");
+    const sprinkles = document.getElementById("sprinkles");
+    const sctx = sprinkles.getContext("2d");
     let z = 2;
     let sauceId = null;
     let drawing = false;
@@ -300,15 +305,93 @@
       if (layoutW && Math.abs(r.width - layoutW) < 16) return;
       layoutW = r.width;
       dpr = Math.min(2, window.devicePixelRatio || 1);
-      [sauce, sauceBake].forEach((c) => {
+      [sauce, sauceBake, sprinkles].forEach((c) => {
         c.width = Math.max(1, Math.round(r.width * dpr));
         c.height = Math.max(1, Math.round(r.height * dpr));
       });
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       bake.setTransform(dpr, 0, 0, dpr, 0, 0);
+      sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     sizeSauce();
     window.addEventListener("resize", sizeSauce);
+
+    const { Engine, Runner, Bodies, Body, Composite, Events } = Matter;
+    const engine = Engine.create();
+    engine.gravity.y = 1.15;
+    const world = engine.world;
+    const runner = Runner.create();
+    Runner.run(runner, engine);
+    const SPRINKLE_COLORS = ["#e23b3b", "#2f8f4e", "#f4d35e", "#fff7e8", "#4aa3df", "#f08ab0", "#d4a017"];
+    let cakePad = null;
+
+    function cakeStageRect() {
+      const sr = stage.getBoundingClientRect();
+      const cr = document.getElementById("cake").getBoundingClientRect();
+      return {
+        x: cr.left - sr.left + cr.width / 2,
+        y: cr.top - sr.top + cr.height * 0.48,
+        w: cr.width * 0.7,
+        h: cr.height
+      };
+    }
+
+    function resetCakePad() {
+      const r = stage.getBoundingClientRect();
+      Composite.allBodies(world).forEach((b) => {
+        if (b.isStatic) Composite.remove(world, b);
+      });
+      const c = cakeStageRect();
+      cakePad = Bodies.rectangle(c.x, c.y, c.w, 22, { isStatic: true, friction: 0.9, render: { visible: false } });
+      const floor = Bodies.rectangle(r.width / 2, r.height + 40, r.width + 200, 80, { isStatic: true });
+      const wallL = Bodies.rectangle(-40, r.height / 2, 80, r.height + 80, { isStatic: true });
+      const wallR = Bodies.rectangle(r.width + 40, r.height / 2, 80, r.height + 80, { isStatic: true });
+      Composite.add(world, [cakePad, floor, wallL, wallR]);
+    }
+    resetCakePad();
+
+    function drawSprinkles() {
+      const r = stage.getBoundingClientRect();
+      sctx.clearRect(0, 0, r.width, r.height);
+      Composite.allBodies(world).forEach((b) => {
+        if (b.isStatic || b.label !== "sprinkle") return;
+        sctx.save();
+        sctx.translate(b.position.x, b.position.y);
+        sctx.rotate(b.angle);
+        sctx.fillStyle = b.render.fillStyle;
+        sctx.fillRect(-b.sw / 2, -b.sh / 2, b.sw, b.sh);
+        sctx.restore();
+      });
+    }
+    Events.on(engine, "afterUpdate", drawSprinkles);
+
+    function pourSprinkles() {
+      setSauce(null);
+      const c = cakeStageRect();
+      const live = Composite.allBodies(world).filter((b) => !b.isStatic).length;
+      if (live > 420) return;
+      for (let i = 0; i < 55; i++) {
+        const sw = 7 + Math.random() * 3;
+        const sh = 1.8 + Math.random() * 0.8;
+        const x = c.x + (Math.random() - 0.5) * c.w * 0.72;
+        const y = c.y - 70 - Math.random() * 40;
+        const grain = Bodies.rectangle(x, y, sw, sh, {
+          restitution: 0.05,
+          friction: 0.7,
+          frictionAir: 0.02,
+          density: 0.001,
+          angle: Math.random() * Math.PI,
+          label: "sprinkle",
+          render: { fillStyle: SPRINKLE_COLORS[i % SPRINKLE_COLORS.length] }
+        });
+        grain.sw = sw;
+        grain.sh = sh;
+        Body.setVelocity(grain, { x: (Math.random() - 0.5) * 0.8, y: 0.4 });
+        Composite.add(world, grain);
+      }
+    }
+
+    document.getElementById("sprinkleBtn").onclick = () => pourSprinkles();
 
     function drawTube(c, points, s) {
       if (!points.length) return;
@@ -469,7 +552,7 @@
       if (picked) picked.remove();
     };
 
-    document.querySelectorAll(".item").forEach((btn) => {
+    document.querySelectorAll(".item[data-id]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const r = stage.getBoundingClientRect();
         place(btn.dataset.id, r.left + r.width * 0.5, r.top + r.height * 0.42);
@@ -518,6 +601,10 @@
       const r = stage.getBoundingClientRect();
       ctx.clearRect(0, 0, r.width, r.height);
       bake.clearRect(0, 0, r.width, r.height);
+      Composite.allBodies(world).forEach((b) => {
+        if (!b.isStatic) Composite.remove(world, b);
+      });
+      sctx.clearRect(0, 0, r.width, r.height);
       pts = [];
       setSauce(null);
     };
@@ -542,6 +629,7 @@
       o.drawImage(cake, cr.left - sr.left, cr.top - sr.top, cr.width, cr.height);
       o.drawImage(sauceBake, 0, 0, w, h);
       o.drawImage(sauce, 0, 0, w, h);
+      o.drawImage(sprinkles, 0, 0, w, h);
       stage.querySelectorAll(".piece").forEach((p) => {
         const r = p.getBoundingClientRect();
         o.drawImage(p, r.left - sr.left, r.top - sr.top, r.width, r.height);
