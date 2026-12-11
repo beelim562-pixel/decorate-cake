@@ -10,7 +10,6 @@
       --panel: #2a1d18;
       --card: #f4e6d4;
       --ink: #2a1c16;
-      --ok: #3d7a4a;
     }
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     html, body { height: 100%; margin: 0; }
@@ -22,10 +21,12 @@
     }
     .wrap {
       display: grid;
-      grid-template-columns: 220px 1fr;
+      grid-template-columns: 200px 1fr;
+      grid-template-rows: 1fr auto;
       height: 100%;
     }
     aside {
+      grid-row: 1 / span 2;
       background: var(--panel);
       padding: 12px;
       overflow: auto;
@@ -51,11 +52,11 @@
       text-align: left;
     }
     .item img { height: 42px; width: auto; display: block; }
-    .item.active { outline: 3px solid #f0c36a; }
     .stage-wrap {
       display: flex;
       flex-direction: column;
       min-width: 0;
+      min-height: 0;
     }
     .tools {
       display: flex;
@@ -85,12 +86,20 @@
     #cake {
       position: absolute;
       left: 50%;
-      top: 54%;
+      top: 52%;
       width: min(78%, 520px);
       transform: translate(-50%, -50%);
       pointer-events: none;
       user-select: none;
     }
+    #sauce {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+    #sauce.draw { pointer-events: auto; }
     .piece {
       position: absolute;
       cursor: grab;
@@ -98,11 +107,45 @@
       touch-action: none;
     }
     .piece:active { cursor: grabbing; }
+    #bottle {
+      position: absolute;
+      width: 72px;
+      pointer-events: none;
+      display: none;
+      z-index: 50;
+      transform: translate(-50%, -100%);
+      filter: drop-shadow(0 4px 6px rgba(0,0,0,.35));
+    }
+    .tray {
+      grid-column: 2;
+      background: #f7efe6;
+      padding: 10px 14px 14px;
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      align-items: stretch;
+    }
+    .sauce {
+      flex: 1 0 90px;
+      max-width: 140px;
+      border: 2px dashed transparent;
+      border-radius: 16px;
+      background: #fff;
+      padding: 8px 6px 6px;
+      cursor: pointer;
+      color: var(--ink);
+      font: inherit;
+      font-weight: 800;
+      font-size: 13px;
+    }
+    .sauce img { height: 78px; width: auto; display: block; margin: 0 auto 4px; }
+    .sauce.active { border-color: #c45c4a; background: #fff3ee; }
     @media (max-width: 800px) {
       .wrap { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
-      aside { display: flex; flex-wrap: wrap; gap: 8px; max-height: 28vh; }
+      aside { grid-row: auto; display: flex; flex-wrap: wrap; gap: 8px; max-height: 22vh; }
       aside h1, aside h2, aside p { width: 100%; }
       aside .item { width: auto; flex: 1 1 28%; }
+      .tray { grid-column: auto; }
     }
   </style>
 </head>
@@ -110,7 +153,7 @@
   <div class="wrap">
     <aside>
       <h1>Decorate a Cake</h1>
-      <p class="hint">Tap fruit. Drag on the cake.</p>
+      <p class="hint">Tap fruit. Pick a bottle, draw on the cake.</p>
       <h2>Fruit 水果</h2>
       <button class="item" data-id="strawberry"><img src="img/strawberry.png" alt="">Strawberry</button>
       <button class="item" data-id="blueberry"><img src="img/blueberry.png" alt="">Blueberry</button>
@@ -129,7 +172,20 @@
       </div>
       <div class="stage" id="stage">
         <img id="cake" src="img/cake.png" alt="cake">
+        <canvas id="sauce"></canvas>
+        <img id="bottle" alt="">
       </div>
+    </div>
+    <div class="tray" id="tray">
+      <button class="sauce" data-sauce="cream" type="button">
+        <img src="img/bottle-cream.png" alt="">Cream
+      </button>
+      <button class="sauce" data-sauce="chocolate" type="button">
+        <img src="img/bottle-chocolate.png" alt="">Chocolate
+      </button>
+      <button class="sauce" data-sauce="strawberry" type="button">
+        <img src="img/bottle-strawberry.png" alt="">Strawberry
+      </button>
     </div>
   </div>
   <script>
@@ -144,13 +200,63 @@
       banana: { src: "img/banana.png", w: 58 },
       mint: { src: "img/mint.png", w: 64 }
     };
+    const SAUCES = {
+      cream: { src: "img/bottle-cream.png", color: "#fff6e8" },
+      chocolate: { src: "img/bottle-chocolate.png", color: "#5a2a16" },
+      strawberry: { src: "img/bottle-strawberry.png", color: "#d33a3a" }
+    };
 
     const stage = document.getElementById("stage");
+    const sauce = document.getElementById("sauce");
+    const bottle = document.getElementById("bottle");
+    const ctx = sauce.getContext("2d");
     let z = 2;
+    let sauceId = null;
+    let drawing = false;
+
+    function sizeSauce() {
+      const r = stage.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      sauce.width = Math.max(1, Math.round(r.width * dpr));
+      sauce.height = Math.max(1, Math.round(r.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 14;
+    }
+    sizeSauce();
+    window.addEventListener("resize", sizeSauce);
+
+    function pos(e) {
+      const r = stage.getBoundingClientRect();
+      const p = e.touches ? e.touches[0] : e;
+      return { x: p.clientX - r.left, y: p.clientY - r.top };
+    }
+
+    function moveBottle(x, y) {
+      bottle.style.left = x + "px";
+      bottle.style.top = y + "px";
+    }
+
+    function setSauce(id) {
+      sauceId = id;
+      document.querySelectorAll(".sauce").forEach((b) => b.classList.toggle("active", b.dataset.sauce === id));
+      if (id) {
+        bottle.src = SAUCES[id].src;
+        bottle.style.display = "block";
+        sauce.classList.add("draw");
+        const r = stage.getBoundingClientRect();
+        moveBottle(r.width * 0.5, r.height * 0.28);
+      } else {
+        bottle.style.display = "none";
+        sauce.classList.remove("draw");
+      }
+    }
 
     function place(id, clientX, clientY) {
       const spec = ITEMS[id];
       if (!spec) return;
+      setSauce(null);
       const rect = stage.getBoundingClientRect();
       const img = document.createElement("img");
       img.src = spec.src;
@@ -167,27 +273,23 @@
 
     function makeDrag(el) {
       let ox = 0, oy = 0, dragging = false;
-      const down = (e) => {
-        const p = e.touches ? e.touches[0] : e;
+      el.addEventListener("pointerdown", (e) => {
+        if (sauceId) return;
         dragging = true;
         el.style.zIndex = String(++z);
         const r = el.getBoundingClientRect();
-        ox = p.clientX - r.left;
-        oy = p.clientY - r.top;
+        ox = e.clientX - r.left;
+        oy = e.clientY - r.top;
         e.preventDefault();
-      };
-      const move = (e) => {
+        e.stopPropagation();
+      });
+      window.addEventListener("pointermove", (e) => {
         if (!dragging) return;
-        const p = e.touches ? e.touches[0] : e;
         const sr = stage.getBoundingClientRect();
-        el.style.left = (p.clientX - sr.left - ox) + "px";
-        el.style.top = (p.clientY - sr.top - oy) + "px";
-        e.preventDefault();
-      };
-      const up = () => { dragging = false; };
-      el.addEventListener("pointerdown", down);
-      window.addEventListener("pointermove", move);
-      window.addEventListener("pointerup", up);
+        el.style.left = (e.clientX - sr.left - ox) + "px";
+        el.style.top = (e.clientY - sr.top - oy) + "px";
+      });
+      window.addEventListener("pointerup", () => { dragging = false; });
     }
 
     document.querySelectorAll(".item").forEach((btn) => {
@@ -197,8 +299,40 @@
       });
     });
 
+    document.querySelectorAll(".sauce").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        setSauce(btn.dataset.sauce === sauceId ? null : btn.dataset.sauce);
+      });
+    });
+
+    sauce.addEventListener("pointerdown", (e) => {
+      if (!sauceId) return;
+      drawing = true;
+      const p = pos(e);
+      ctx.strokeStyle = SAUCES[sauceId].color;
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      moveBottle(p.x, p.y);
+      e.preventDefault();
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!sauceId) return;
+      const p = pos(e);
+      moveBottle(p.x, p.y);
+      if (!drawing) return;
+      ctx.strokeStyle = SAUCES[sauceId].color;
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      e.preventDefault();
+    });
+    window.addEventListener("pointerup", () => { drawing = false; });
+
     document.getElementById("clear").onclick = () => {
       stage.querySelectorAll(".piece").forEach((n) => n.remove());
+      ctx.clearRect(0, 0, sauce.width, sauce.height);
+      setSauce(null);
     };
 
     document.getElementById("save").onclick = () => {
@@ -208,16 +342,17 @@
       const canvas = document.createElement("canvas");
       canvas.width = w * 2;
       canvas.height = h * 2;
-      const ctx = canvas.getContext("2d");
-      ctx.scale(2, 2);
-      ctx.fillStyle = "#6e4a3a";
-      ctx.fillRect(0, 0, w, h);
-      const cr = cake.getBoundingClientRect();
+      const o = canvas.getContext("2d");
+      o.scale(2, 2);
+      o.fillStyle = "#6e4a3a";
+      o.fillRect(0, 0, w, h);
       const sr = stage.getBoundingClientRect();
-      ctx.drawImage(cake, cr.left - sr.left, cr.top - sr.top, cr.width, cr.height);
+      const cr = cake.getBoundingClientRect();
+      o.drawImage(cake, cr.left - sr.left, cr.top - sr.top, cr.width, cr.height);
+      o.drawImage(sauce, 0, 0, w, h);
       stage.querySelectorAll(".piece").forEach((p) => {
         const r = p.getBoundingClientRect();
-        ctx.drawImage(p, r.left - sr.left, r.top - sr.top, r.width, r.height);
+        o.drawImage(p, r.left - sr.left, r.top - sr.top, r.width, r.height);
       });
       const a = document.createElement("a");
       a.href = canvas.toDataURL("image/png");
