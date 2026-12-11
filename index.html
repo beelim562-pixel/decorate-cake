@@ -22,7 +22,7 @@
     }
     .wrap {
       display: grid;
-      grid-template-columns: 210px 1fr 210px;
+      grid-template-columns: 220px 1fr;
       height: 100%;
     }
     aside {
@@ -98,7 +98,6 @@
       touch-action: none;
     }
     .piece:active { cursor: grabbing; }
-    .piece.cutter { filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
     @media (max-width: 800px) {
       .wrap { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
       aside { display: flex; flex-wrap: wrap; gap: 8px; max-height: 28vh; }
@@ -132,14 +131,6 @@
         <img id="cake" src="img/cake.png" alt="cake">
       </div>
     </div>
-    <aside>
-      <h2>Cookie cutters 餅模</h2>
-      <p class="hint">Tap a cutter, then tap the cake.</p>
-      <button class="item" data-id="cutter-heart"><img src="img/cutter-heart.png" alt="">Heart</button>
-      <button class="item" data-id="cutter-star"><img src="img/cutter-star.png" alt="">Star</button>
-      <button class="item" data-id="cutter-flower"><img src="img/cutter-flower.png" alt="">Flower</button>
-      <button class="item" data-id="cutter-bunny"><img src="img/cutter-bunny.png" alt="">Bunny</button>
-    </aside>
   </div>
   <script>
     const ITEMS = {
@@ -151,15 +142,10 @@
       kiwi: { src: "img/kiwi.png", w: 64 },
       orange: { src: "img/orange.png", w: 70 },
       banana: { src: "img/banana.png", w: 58 },
-      mint: { src: "img/mint.png", w: 64 },
-      "cutter-heart": { src: "img/cutter-heart.png", w: 86, cutter: true },
-      "cutter-star": { src: "img/cutter-star.png", w: 86, cutter: true },
-      "cutter-flower": { src: "img/cutter-flower.png", w: 86, cutter: true },
-      "cutter-bunny": { src: "img/cutter-bunny.png", w: 86, cutter: true }
+      mint: { src: "img/mint.png", w: 64 }
     };
 
     const stage = document.getElementById("stage");
-    let stampId = null;
     let z = 2;
 
     function place(id, clientX, clientY) {
@@ -169,7 +155,7 @@
       const img = document.createElement("img");
       img.src = spec.src;
       img.alt = "";
-      img.className = "piece" + (spec.cutter ? " cutter" : "");
+      img.className = "piece";
       img.dataset.id = id;
       img.style.width = spec.w + "px";
       img.style.left = (clientX - rect.left - spec.w / 2) + "px";
@@ -206,29 +192,13 @@
 
     document.querySelectorAll(".item").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const id = btn.dataset.id;
-        document.querySelectorAll(".item").forEach((b) => b.classList.remove("active"));
-        if (ITEMS[id].cutter) {
-          stampId = id;
-          btn.classList.add("active");
-          return;
-        }
-        stampId = null;
         const r = stage.getBoundingClientRect();
-        place(id, r.left + r.width * 0.5, r.top + r.height * 0.42);
+        place(btn.dataset.id, r.left + r.width * 0.5, r.top + r.height * 0.42);
       });
-    });
-
-    stage.addEventListener("pointerdown", (e) => {
-      if (!stampId) return;
-      if (e.target.classList.contains("piece")) return;
-      place(stampId, e.clientX, e.clientY);
     });
 
     document.getElementById("clear").onclick = () => {
       stage.querySelectorAll(".piece").forEach((n) => n.remove());
-      stampId = null;
-      document.querySelectorAll(".item").forEach((b) => b.classList.remove("active"));
     };
 
     document.getElementById("save").onclick = () => {
