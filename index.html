@@ -202,9 +202,9 @@
       mint: { src: "img/mint.png", w: 64 }
     };
     const SAUCES = {
-      cream: { src: "img/bottle-cream.png", mid: "#f6eee3", hi: "#ffffff", sh: "#8f7358", w: 11 },
-      chocolate: { src: "img/bottle-chocolate.png", mid: "#6a3014", hi: "#e2b07a", sh: "#1a0b05", w: 11 },
-      strawberry: { src: "img/bottle-strawberry.png", mid: "#c41c22", hi: "#ff9d8f", sh: "#5a0c0e", w: 11 }
+      cream: { src: "img/bottle-cream.png", mid: "#f4ebe0", hi: "#ffffff", sh: "#a07d5c", w: 6 },
+      chocolate: { src: "img/bottle-chocolate.png", mid: "#6e3216", hi: "#d9a56c", sh: "#2a1208", w: 6 },
+      strawberry: { src: "img/bottle-strawberry.png", mid: "#c2181e", hi: "#ffb2a4", sh: "#6b0d10", w: 6 }
     };
 
     const stage = document.getElementById("stage");
@@ -252,40 +252,22 @@
       if (!points.length) return;
       c.lineCap = "round";
       c.lineJoin = "round";
-      c.save();
-      c.translate(1.4, 2.2);
-      c.strokeStyle = "rgba(25,10,6,0.2)";
-      c.lineWidth = s.w + 1;
-      trace(c, points);
-      c.stroke();
-      c.restore();
       c.strokeStyle = s.sh;
-      c.lineWidth = s.w + 2.2;
+      c.lineWidth = s.w + 1.15;
       trace(c, points);
       c.stroke();
       c.strokeStyle = s.mid;
       c.lineWidth = s.w;
       trace(c, points);
       c.stroke();
+      c.save();
+      c.translate(-0.8, -1);
       c.strokeStyle = s.hi;
-      c.globalAlpha = 0.65;
-      c.lineWidth = Math.max(2, s.w * 0.26);
-      const ox = -s.w * 0.16, oy = -s.w * 0.2;
-      c.beginPath();
-      c.moveTo(points[0].x + ox, points[0].y + oy);
-      if (points.length === 1) {
-        c.lineTo(points[0].x + ox, points[0].y + oy);
-      } else {
-        for (let i = 1; i < points.length - 1; i++) {
-          const midX = (points[i].x + points[i + 1].x) / 2 + ox;
-          const midY = (points[i].y + points[i + 1].y) / 2 + oy;
-          c.quadraticCurveTo(points[i].x + ox, points[i].y + oy, midX, midY);
-        }
-        const last = points[points.length - 1];
-        c.lineTo(last.x + ox, last.y + oy);
-      }
+      c.globalAlpha = 0.5;
+      c.lineWidth = 1.5;
+      trace(c, points);
       c.stroke();
-      c.globalAlpha = 1;
+      c.restore();
     }
 
     function redrawLive() {
