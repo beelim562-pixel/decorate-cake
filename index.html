@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Decorate a Cake</title>
+  <style>
+    :root {
+      --bg: #3b2a24;
+      --panel: #2a1d18;
+      --card: #f4e6d4;
+      --ink: #2a1c16;
+      --ok: #3d7a4a;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: ui-sans-serif, system-ui, "PingFang HK", "Noto Sans TC", sans-serif;
+      background: var(--bg);
+      color: #f4e6d4;
+      overflow: hidden;
+    }
+    .wrap {
+      display: grid;
+      grid-template-columns: 210px 1fr 210px;
+      height: 100%;
+    }
+    aside {
+      background: var(--panel);
+      padding: 12px;
+      overflow: auto;
+    }
+    h1 { font-size: 18px; margin: 0 0 6px; }
+    h2 { font-size: 13px; margin: 10px 0 8px; color: #e8d5c4; font-weight: 700; }
+    p.hint { margin: 0 0 10px; font-size: 13px; color: #e8d5c4; }
+    .item {
+      width: 100%;
+      margin: 0 0 8px;
+      border: 0;
+      border-radius: 14px;
+      padding: 8px 10px;
+      font: inherit;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      color: var(--ink);
+      background: var(--card);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      text-align: left;
+    }
+    .item img { height: 42px; width: auto; display: block; }
+    .item.active { outline: 3px solid #f0c36a; }
+    .stage-wrap {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .tools {
+      display: flex;
+      gap: 8px;
+      padding: 10px 12px;
+      background: #241714;
+    }
+    .tools button {
+      flex: 1;
+      border: 0;
+      border-radius: 12px;
+      padding: 12px 10px;
+      font: inherit;
+      font-weight: 800;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    #clear { background: transparent; color: #f4e6d4; border: 1px solid #c9b09c; }
+    #save { background: #c45c4a; color: #fff; }
+    .stage {
+      flex: 1;
+      position: relative;
+      background: #6e4a3a;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #cake {
+      position: absolute;
+      left: 50%;
+      top: 54%;
+      width: min(78%, 520px);
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      user-select: none;
+    }
+    .piece {
+      position: absolute;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+    .piece:active { cursor: grabbing; }
+    .piece.cutter { filter: drop-shadow(0 2px 2px rgba(0,0,0,.35)); }
+    @media (max-width: 800px) {
+      .wrap { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; }
+      aside { display: flex; flex-wrap: wrap; gap: 8px; max-height: 28vh; }
+      aside h1, aside h2, aside p { width: 100%; }
+      aside .item { width: auto; flex: 1 1 28%; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <aside>
+      <h1>Decorate a Cake</h1>
+      <p class="hint">Tap fruit. Drag on the cake.</p>
+      <h2>Fruit 水果</h2>
+      <button class="item" data-id="strawberry"><img src="img/strawberry.png" alt="">Strawberry</button>
+      <button class="item" data-id="blueberry"><img src="img/blueberry.png" alt="">Blueberry</button>
+      <button class="item" data-id="cherry"><img src="img/cherry.png" alt="">Cherry</button>
+      <button class="item" data-id="grape"><img src="img/grape.png" alt="">Grape</button>
+      <button class="item" data-id="raspberry"><img src="img/raspberry.png" alt="">Raspberry</button>
+      <button class="item" data-id="kiwi"><img src="img/kiwi.png" alt="">Kiwi</button>
+      <button class="item" data-id="orange"><img src="img/orange.png" alt="">Orange</button>
+      <button class="item" data-id="banana"><img src="img/banana.png" alt="">Banana</button>
+      <button class="item" data-id="mint"><img src="img/mint.png" alt="">Mint</button>
+    </aside>
+    <div class="stage-wrap">
+      <div class="tools">
+        <button id="clear" type="button">Clear</button>
+        <button id="save" type="button">Save photo</button>
+      </div>
+      <div class="stage" id="stage">
+        <img id="cake" src="img/cake.png" alt="cake">
+      </div>
+    </div>
+    <aside>
+      <h2>Cookie cutters 餅模</h2>
+      <p class="hint">Tap a cutter, then tap the cake.</p>
+      <button class="item" data-id="cutter-heart"><img src="img/cutter-heart.png" alt="">Heart</button>
+      <button class="item" data-id="cutter-star"><img src="img/cutter-star.png" alt="">Star</button>
+      <button class="item" data-id="cutter-flower"><img src="img/cutter-flower.png" alt="">Flower</button>
+      <button class="item" data-id="cutter-bunny"><img src="img/cutter-bunny.png" alt="">Bunny</button>
+    </aside>
+  </div>
+  <script>
+    const ITEMS = {
+      strawberry: { src: "img/strawberry.png", w: 72 },
+      blueberry: { src: "img/blueberry.png", w: 70 },
+      cherry: { src: "img/cherry.png", w: 48 },
+      grape: { src: "img/grape.png", w: 78 },
+      raspberry: { src: "img/raspberry.png", w: 52 },
+      kiwi: { src: "img/kiwi.png", w: 64 },
+      orange: { src: "img/orange.png", w: 70 },
+      banana: { src: "img/banana.png", w: 58 },
+      mint: { src: "img/mint.png", w: 64 },
+      "cutter-heart": { src: "img/cutter-heart.png", w: 86, cutter: true },
+      "cutter-star": { src: "img/cutter-star.png", w: 86, cutter: true },
+      "cutter-flower": { src: "img/cutter-flower.png", w: 86, cutter: true },
+      "cutter-bunny": { src: "img/cutter-bunny.png", w: 86, cutter: true }
+    };
+
+    const stage = document.getElementById("stage");
+    let stampId = null;
+    let z = 2;
+
+    function place(id, clientX, clientY) {
+      const spec = ITEMS[id];
+      if (!spec) return;
+      const rect = stage.getBoundingClientRect();
+      const img = document.createElement("img");
+      img.src = spec.src;
+      img.alt = "";
+      img.className = "piece" + (spec.cutter ? " cutter" : "");
+      img.dataset.id = id;
+      img.style.width = spec.w + "px";
+      img.style.left = (clientX - rect.left - spec.w / 2) + "px";
+      img.style.top = (clientY - rect.top - spec.w / 2) + "px";
+      img.style.zIndex = String(++z);
+      stage.appendChild(img);
+      makeDrag(img);
+    }
+
+    function makeDrag(el) {
+      let ox = 0, oy = 0, dragging = false;
+      const down = (e) => {
+        const p = e.touches ? e.touches[0] : e;
+        dragging = true;
+        el.style.zIndex = String(++z);
+        const r = el.getBoundingClientRect();
+        ox = p.clientX - r.left;
+        oy = p.clientY - r.top;
+        e.preventDefault();
+      };
+      const move = (e) => {
+        if (!dragging) return;
+        const p = e.touches ? e.touches[0] : e;
+        const sr = stage.getBoundingClientRect();
+        el.style.left = (p.clientX - sr.left - ox) + "px";
+        el.style.top = (p.clientY - sr.top - oy) + "px";
+        e.preventDefault();
+      };
+      const up = () => { dragging = false; };
+      el.addEventListener("pointerdown", down);
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    }
+
+    document.querySelectorAll(".item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.dataset.id;
+        document.querySelectorAll(".item").forEach((b) => b.classList.remove("active"));
+        if (ITEMS[id].cutter) {
+          stampId = id;
+          btn.classList.add("active");
+          return;
+        }
+        stampId = null;
+        const r = stage.getBoundingClientRect();
+        place(id, r.left + r.width * 0.5, r.top + r.height * 0.42);
+      });
+    });
+
+    stage.addEventListener("pointerdown", (e) => {
+      if (!stampId) return;
+      if (e.target.classList.contains("piece")) return;
+      place(stampId, e.clientX, e.clientY);
+    });
+
+    document.getElementById("clear").onclick = () => {
+      stage.querySelectorAll(".piece").forEach((n) => n.remove());
+      stampId = null;
+      document.querySelectorAll(".item").forEach((b) => b.classList.remove("active"));
+    };
+
+    document.getElementById("save").onclick = () => {
+      const cake = document.getElementById("cake");
+      const w = stage.clientWidth;
+      const h = stage.clientHeight;
+      const canvas = document.createElement("canvas");
+      canvas.width = w * 2;
+      canvas.height = h * 2;
+      const ctx = canvas.getContext("2d");
+      ctx.scale(2, 2);
+      ctx.fillStyle = "#6e4a3a";
+      ctx.fillRect(0, 0, w, h);
+      const cr = cake.getBoundingClientRect();
+      const sr = stage.getBoundingClientRect();
+      ctx.drawImage(cake, cr.left - sr.left, cr.top - sr.top, cr.width, cr.height);
+      stage.querySelectorAll(".piece").forEach((p) => {
+        const r = p.getBoundingClientRect();
+        ctx.drawImage(p, r.left - sr.left, r.top - sr.top, r.width, r.height);
+      });
+      const a = document.createElement("a");
+      a.href = canvas.toDataURL("image/png");
+      a.download = "decorate-cake.png";
+      a.click();
+    };
+  </script>
+</body>
+</html>
